@@ -1,0 +1,24 @@
+PackageIdentifier: QuantBit.QB
+PackageVersion: 2.0.0
+PackageLocale: en-US
+Publisher: QuantBit
+PackageName: QuantBit Toolchain
+License: Proprietary
+ShortDescription: Zero-dependency self-hosted native systems toolchain (qbq, qb, qpkg, rv64_sim)
+Installers:
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: bin\qbq.exe
+        PortableCommandAlias: qbq
+      - RelativeFilePath: bin\qpkg.exe
+        PortableCommandAlias: qpkg
+      - RelativeFilePath: bin\qb.exe
+        PortableCommandAlias: qb
+      - RelativeFilePath: bin\rv64_sim.exe
+        PortableCommandAlias: rv64_sim
+    InstallerUrl: https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-win-x64.zip
+    InstallerSha256: 6C9856D49621DD613A9598840475CE8EFF21345D293BD3645194ADB83FF094FC
+ManifestType: singleton
+ManifestVersion: 1.6.0

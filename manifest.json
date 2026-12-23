@@ -1,0 +1,20 @@
+{
+  "version": "2.0.0",
+  "git_commit": "b54e74e",
+  "built_at_utc": "2026-12-23T13:45:52Z",
+  "host_target": "macos-arm64",
+  "protected": true,
+  "bootstrap": {
+    "stage2_sha256": "2781aef96c706c32048791ccf80ab31c1a0fb60052b5d5adc462662e1d99167d",
+    "stage3_sha256": "2781aef96c706c32048791ccf80ab31c1a0fb60052b5d5adc462662e1d99167d",
+    "fixed_point": true
+  },
+  "artifacts": [
+    {"target": "macos-arm64", "filename": "quantbit-2.0.0-macos-arm64.tar.gz", "sha256": "32843655a7eca30674b830908f7be9b2e9de8122b120d3880fb724f7047aedeb", "size_bytes": 999519, "host_verified": true, "binaries": ["qbq", "qpkg", "qb", "rv64_sim"]},
+    {"target": "linux-x64", "filename": "quantbit-2.0.0-linux-x64.tar.gz", "sha256": "afdecf48cdc17fe09d7267c13575d332665bb170c7cd52839d03f0c9fbf9ddd2", "size_bytes": 1270445, "host_verified": false, "binaries": ["qbq", "qpkg", "qb", "rv64_sim"]},
+    {"target": "linux-arm64", "filename": "quantbit-2.0.0-linux-arm64.tar.gz", "sha256": "1041a6108f9fd784f42a5d1a8211f064dfcee7569366a034a6c9b892dd8db552", "size_bytes": 976007, "host_verified": false, "binaries": ["qbq", "qpkg", "qb", "rv64_sim"]},
+    {"target": "win-x64", "filename": "quantbit-2.0.0-win-x64.tar.gz", "sha256": "11e3f3afed0a6a9d8d70470dded66ef53287b6b9fef2f8dfdac2471d902c075a", "size_bytes": 1275088, "host_verified": false, "binaries": ["qbq.exe", "qpkg.exe", "qb.exe", "rv64_sim.exe"]},
+    {"target": "win-x64-zip", "filename": "quantbit-2.0.0-win-x64.zip", "sha256": "6c9856d49621dd613a9598840475ce8eff21345d293bd3645194adb83ff094fc", "size_bytes": 1287146, "host_verified": false, "binaries": ["qbq.exe", "qpkg.exe", "qb.exe", "rv64_sim.exe"]},
+    {"target": "linux-riscv64", "filename": "quantbit-2.0.0-linux-riscv64.tar.gz", "sha256": "6b91900c80d831bb22c5c6c0fcd96e7f717bd7b4c5f1a82b63ad1fae28fd78b3", "size_bytes": 955998, "host_verified": false, "binaries": ["qbq", "qpkg", "qb", "rv64_sim"]}
+  ]
+}

@@ -7,18 +7,18 @@ class Qb < Formula
   on_macos do
     on_arm do
       url "https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-macos-arm64.tar.gz"
-      sha256 "32843655a7eca30674b830908f7be9b2e9de8122b120d3880fb724f7047aedeb"
+      sha256 "2fccb56693c6d4298d92545a41bdc8029fabb5812d1f3a8e9f9678e9cba4da09"
     end
   end
 
   on_linux do
     on_intel do
       url "https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-linux-x64.tar.gz"
-      sha256 "afdecf48cdc17fe09d7267c13575d332665bb170c7cd52839d03f0c9fbf9ddd2"
+      sha256 "cc911628b6bdae1e66993bb6f788d601ef84d42b65d56e49b4469a9fb8c12527"
     end
     on_arm do
       url "https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-linux-arm64.tar.gz"
-      sha256 "1041a6108f9fd784f42a5d1a8211f064dfcee7569366a034a6c9b892dd8db552"
+      sha256 "1f55e6e20b4edc3a93a5b9a59db24e9c14beffa9333fe03d0cc23656525ca503"
     end
   end
 

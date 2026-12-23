@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-win-x64.zip",
-      "hash": "6c9856d49621dd613a9598840475ce8eff21345d293bd3645194adb83ff094fc"
+      "hash": "576557c5108f8ae84918b4ec55c8eb778acba84f1d9b8b187c574fdab1b982b7"
     }
   },
   "bin": [

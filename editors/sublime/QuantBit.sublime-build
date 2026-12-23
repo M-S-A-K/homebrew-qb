@@ -1,0 +1,11 @@
+{
+  "cmd": ["qbq", "run", "$file"],
+  "file_regex": "^([^:\\n]+):([0-9]+):([0-9]+):? (.*)$",
+  "selector": "source.qb",
+  "variants": [
+    {
+      "name": "Format (qbq fmt -w)",
+      "cmd": ["qbq", "fmt", "-w", "$file"]
+    }
+  ]
+}

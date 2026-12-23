@@ -1,0 +1,11 @@
+{
+  "clients": {
+    "qbq-lsp": {
+      "enabled": true,
+      "command": ["qbq", "lsp"],
+      "selector": "source.qb",
+      "initializationOptions": {},
+      "settings": {}
+    }
+  }
+}

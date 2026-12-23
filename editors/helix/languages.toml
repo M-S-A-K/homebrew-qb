@@ -1,0 +1,28 @@
+# QuantBit (.qb) v2.0.0 configuration for Helix (~/.config/helix/languages.toml)
+
+[language-server.qbq-lsp]
+command = "qbq"
+args = ["lsp"]
+
+[[language]]
+name = "quantbit"
+scope = "source.qb"
+injection-regex = "qb|quantbit"
+file-types = ["qb"]
+roots = ["qb.json", ".git"]
+comment-token = "#"
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["qbq-lsp"]
+auto-format = true
+
+[language.debugger]
+name = "quantbit"
+transport = "stdio"
+command = "node"
+args = ["qb-dap.js"]
+
+[[language.debugger.templates]]
+name = "Debug QuantBit File"
+request = "launch"
+completion = [{ name = "program", completion = "filename" }]
+args = { program = "{0}", stopOnEntry = false }

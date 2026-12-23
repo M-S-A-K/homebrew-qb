@@ -1,0 +1,11 @@
+id = "quantbit"
+name = "QuantBit"
+version = "2.0.0"
+schema_version = 1
+authors = ["QuantBit"]
+description = "QuantBit (.qb) language support powered by qbq lsp v2.0.0."
+repository = "https://github.com/M-S-A-K/homebrew-qb"
+
+[language_servers.qbq-lsp]
+name = "qbq-lsp"
+languages = ["QuantBit"]

@@ -1,0 +1,100 @@
+{
+  "QuantBit Function": {
+    "prefix": "fn",
+    "body": [
+      "fn ${1:name}(${2:int x}) -> ${3:int} {",
+      "    ${0:return x}",
+      "}"
+    ],
+    "description": "Define a QuantBit function"
+  },
+  "QuantBit Main Entry": {
+    "prefix": "main",
+    "body": [
+      "fn main() -> int {",
+      "    ${0:clog \"Hello from QuantBit!\"}",
+      "    return 0",
+      "}",
+      "main()"
+    ],
+    "description": "QuantBit main function and entrypoint"
+  },
+  "Struct Definition": {
+    "prefix": "struct",
+    "body": [
+      "struct ${1:Name} {",
+      "    ${2:int id}",
+      "    ${3:str label}",
+      "}"
+    ],
+    "description": "Define a zero-cost QuantBit struct"
+  },
+  "Enum Definition": {
+    "prefix": "enum",
+    "body": [
+      "enum ${1:Status} {",
+      "    ${2:Ready},",
+      "    ${3:Running},",
+      "    ${4:Done}",
+      "}"
+    ],
+    "description": "Define an enum"
+  },
+  "Match Expression": {
+    "prefix": "match",
+    "body": [
+      "match ${1:value} {",
+      "    ${2:0} => { ${3:clog \"zero\"} }",
+      "    _ => { ${0:clog \"other\"} }",
+      "}"
+    ],
+    "description": "Pattern match block"
+  },
+  "For Range Loop": {
+    "prefix": "for",
+    "body": [
+      "for ${1:i} in 0..${2:10} {",
+      "    ${0:clog i}",
+      "}"
+    ],
+    "description": "For range loop"
+  },
+  "Defer Cleanup": {
+    "prefix": "defer",
+    "body": [
+      "defer ${1:free(ptr)}"
+    ],
+    "description": "Deterministic scope-exit cleanup"
+  },
+  "HTTP Server Template": {
+    "prefix": "http",
+    "body": [
+      "import \"core/net.qb\"",
+      "",
+      "let srv = HttpServer(${1:8080})",
+      "clog \"Listening on http://127.0.0.1:${1:8080}\"",
+      "while 1 == 1 {",
+      "    let fd = srv.accept()",
+      "    if fd >= 0 {",
+      "        let req = http_req(fd)",
+      "        if http_route_is(req, \"GET\", \"/\") == 1 {",
+      "            http_ok(fd, \"${2:Hello from QuantBit!}\")",
+      "        } else {",
+      "            http_not_found(fd)",
+      "        }",
+      "        tcp_close(fd)",
+      "    }",
+      "}"
+    ],
+    "description": "Zero-dependency native HTTP server"
+  },
+  "Bare-Metal RV64 MMIO": {
+    "prefix": "mmio",
+    "body": [
+      "const UART0 = ${1:0x10000000}",
+      "mmio_write8(UART0, ${2:79})",
+      "mmio_write8(UART0, ${3:75})"
+    ],
+    "description": "Freestanding bare-metal MMIO write"
+  }
+}

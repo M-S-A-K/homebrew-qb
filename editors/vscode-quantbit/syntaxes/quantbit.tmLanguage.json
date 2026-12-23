@@ -1,0 +1,114 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "scopeName": "source.qb",
+  "name": "QuantBit",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#fstrings" },
+    { "include": "#rawstrings" },
+    { "include": "#strings" },
+    { "include": "#attributes" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#functions" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "name": "comment.line.number-sign.qb",
+      "match": "#.*$"
+    },
+    "fstrings": {
+      "name": "string.interpolated.qb",
+      "begin": "f\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.qb", "match": "\\\\." },
+        {
+          "name": "meta.embedded.expression.qb",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.qb" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.qb" } },
+          "patterns": [
+            { "include": "#numbers" },
+            { "include": "#operators" },
+            { "include": "#functions" }
+          ]
+        }
+      ]
+    },
+    "rawstrings": {
+      "name": "string.quoted.other.raw.qb",
+      "begin": "`",
+      "end": "`"
+    },
+    "strings": {
+      "name": "string.quoted.double.qb",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.qb", "match": "\\\\." }
+      ]
+    },
+    "attributes": {
+      "name": "entity.name.tag.decorator.qb",
+      "match": "@[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.qb",
+          "match": "\\b(fn|let|const|if|else|while|for|in|loop|do|switch|case|default|match|return|break|continue|defer|import|as|async|await|comptime|try|link|asm)\\b"
+        },
+        {
+          "name": "support.function.builtin.qb",
+          "match": "\\b(clog|panic|assert|malloc|calloc|realloc|free|memcpy|memset|load8|load16|load32|load64|store8|store16|store32|store64|mmio_read8|mmio_read16|mmio_read32|mmio_read64|mmio_write8|mmio_write16|mmio_write32|mmio_write64|clock_us|target_id|to_f64|to_int|fsqrt|exit|system)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.qb",
+          "match": "\\b(struct|class|object|interface|trait|impl|enum|union|extends|implements|pub|priv|int|f64|str|bool|u8|i8|u16|i16|u32|i32|u64|i64|Result|Option|Self|self|this|super|is)\\b"
+        },
+        {
+          "name": "entity.name.type.qb",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "constants": {
+      "name": "constant.language.qb",
+      "match": "\\b(true|false|Ok|Err|Some|None|null)\\b"
+    },
+    "functions": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.control.qb" },
+            "2": { "name": "entity.name.function.qb" }
+          }
+        },
+        {
+          "match": "\\b([a-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.call.qb" }
+          }
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.qb",
+      "match": "\\b(0x[0-9a-fA-F_]+|0b[01_]+|[0-9][0-9_]*(\\.[0-9_]+)?)\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.qb",
+      "match": "(\\||\\|>|->|=>|::|==|!=|<=|>=|&&|\\|\\||<<|>>|\\+=|-=|\\*=|/=|\\?)"
+    }
+  }
+}

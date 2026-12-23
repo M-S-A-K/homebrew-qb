@@ -1,0 +1,244 @@
+{
+  "name": "quantbit-lang",
+  "displayName": "QuantBit (QB) Language & Debugger",
+  "description": "Official QuantBit (.qb) IDE Suite — Native Time-Travel Debugger (DAP), Zero-Dependency LSP v2.0.0, Format-on-Save, Build & Memory Inspector, Live Flow Studio, and 10-Target Cross-Compilation.",
+  "version": "2.0.0",
+  "publisher": "quantbit",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/M-S-A-K/homebrew-qb.git"
+  },
+  "homepage": "https://github.com/M-S-A-K/homebrew-qb",
+  "bugs": {
+    "url": "https://github.com/M-S-A-K/homebrew-qb/issues"
+  },
+  "galleryBanner": {
+    "color": "#0b1120",
+    "theme": "dark"
+  },
+  "keywords": [
+    "quantbit",
+    "qb",
+    "compiler",
+    "debugger",
+    "dap",
+    "lsp",
+    "systems",
+    "native",
+    "riscv",
+    "wasm"
+  ],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Debuggers",
+    "Formatters",
+    "Snippets"
+  ],
+  "activationEvents": [
+    "onLanguage:quantbit",
+    "onDebugResolve:quantbit"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "quantbit",
+        "aliases": ["QuantBit", "qb"],
+        "extensions": [".qb"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "quantbit",
+        "scopeName": "source.qb",
+        "path": "./syntaxes/quantbit.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "quantbit",
+        "path": "./snippets/quantbit.json"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "quantbit"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "quantbit",
+        "label": "QuantBit Native Debugger",
+        "languages": ["quantbit"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Absolute path to the .qb source file to debug.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Command-line arguments passed to the QuantBit executable.",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Working directory for compilation and execution.",
+                "default": "${fileDirname}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause automatically on the first executable line.",
+                "default": false
+              },
+              "qbqPath": {
+                "type": "string",
+                "description": "Optional path to qbq executable.",
+                "default": "qbq"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "quantbit",
+            "request": "launch",
+            "name": "Debug Active QuantBit File",
+            "program": "${file}",
+            "stopOnEntry": false
+          }
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "quantbit.runFile",
+        "title": "QuantBit: Run File",
+        "icon": "$(play)"
+      },
+      {
+        "command": "quantbit.debugFile",
+        "title": "QuantBit: Debug File",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "quantbit.debugFileStopOnEntry",
+        "title": "QuantBit: Debug File (Stop on Entry)",
+        "icon": "$(debug-step-into)"
+      },
+      {
+        "command": "quantbit.debugStepBack",
+        "title": "QuantBit: Time-Travel Step Back",
+        "icon": "$(debug-step-back)"
+      },
+      {
+        "command": "quantbit.showInspector",
+        "title": "QuantBit: Build & Memory Inspector",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "quantbit.selectTarget",
+        "title": "QuantBit: Switch Compilation Target (10 Targets)",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "quantbit.showFlowGraph",
+        "title": "QuantBit: Show Live Flow Studio",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "quantbit.drillFunctionFlow",
+        "title": "QuantBit: Inspect Function Flow",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "quantbit.openDocCard",
+        "title": "QuantBit: Open Visual Guide"
+      },
+      {
+        "command": "quantbit.installToolchain",
+        "title": "QuantBit: Install / Update Official Toolchain"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "when": "resourceLangId == quantbit",
+          "command": "quantbit.runFile",
+          "group": "navigation@1"
+        },
+        {
+          "when": "resourceLangId == quantbit",
+          "command": "quantbit.debugFile",
+          "group": "navigation@2"
+        },
+        {
+          "when": "resourceLangId == quantbit",
+          "command": "quantbit.showInspector",
+          "group": "navigation@3"
+        },
+        {
+          "when": "resourceLangId == quantbit",
+          "command": "quantbit.showFlowGraph",
+          "group": "navigation@4"
+        }
+      ],
+      "debug/toolBar": [
+        {
+          "when": "debugType == quantbit && debugState == stopped",
+          "command": "quantbit.debugStepBack",
+          "group": "navigation@5"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "QuantBit",
+      "properties": {
+        "quantbit.qbqPath": {
+          "type": "string",
+          "default": "qbq",
+          "description": "Path to the qbq executable used for LSP, formatting, building, and debugging."
+        },
+        "quantbit.enableLsp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the built-in zero-dependency QuantBit Language Server (`qbq lsp`)."
+        },
+        "quantbit.flowDockPosition": {
+          "type": "string",
+          "enum": ["below", "panel", "beside"],
+          "default": "panel",
+          "description": "Dock QuantBit Live Flow Studio in the bottom panel, split below editor, or beside."
+        }
+      }
+    },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "quantbit-flow-panel",
+          "title": "QuantBit Flow",
+          "icon": "$(graph)"
+        }
+      ]
+    },
+    "views": {
+      "quantbit-flow-panel": [
+        {
+          "type": "webview",
+          "id": "quantbit.flowView",
+          "name": "Live Flow Studio"
+        }
+      ]
+    }
+  }
+}

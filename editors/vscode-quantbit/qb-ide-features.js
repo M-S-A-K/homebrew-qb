@@ -31,13 +31,13 @@ function registerNextLevelFeatures({ vscode, subs, qbqPath, resolveQbqPath, open
   let inspectorPanel = null;
   let lastInspectedFile = "";
 
-  // 1) Status Bar: 10-Target Switcher (visible when editing .qb files)
+  // 1) Status Bar: Target Switcher (visible when editing .qb files)
   let targetStatus = null;
   if (vscode.window && typeof vscode.window.createStatusBarItem === "function") {
     const align = vscode.StatusBarAlignment ? vscode.StatusBarAlignment.Left : 1;
     targetStatus = vscode.window.createStatusBarItem(align, 90);
     targetStatus.command = "quantbit.selectTarget";
-    targetStatus.tooltip = "QuantBit Active Compilation Target — Click to switch across 10 targets";
+    targetStatus.tooltip = "Active QuantBit target — click to switch";
     const updateStatus = () => {
       targetStatus.text = `$(zap) QB: ${activeTarget}`;
       const ed = vscode.window.activeTextEditor;
@@ -51,25 +51,27 @@ function registerNextLevelFeatures({ vscode, subs, qbqPath, resolveQbqPath, open
     }
   }
 
-  // 2) Zero-Friction Toolchain Check + 1-Click Official Installer
+  // 2) Zero-Friction Toolchain Check (async, non-blocking) + 1-Click Official Installer
   const checkToolchain = () => {
     const exe = resolveQbqPath(qbqPath, vscode);
-    const probe = cp.spawnSync(exe, ["--version"], { encoding: "utf8", timeout: 4000 });
-    if (probe.status !== 0 && vscode.window && typeof vscode.window.showWarningMessage === "function") {
-      vscode.window.showWarningMessage(
-        "QuantBit (`qbq`) was not found on PATH. Install the official QuantBit v2.0.0 toolchain now?",
-        "Install QuantBit",
-        "Open Settings"
-      ).then((choice) => {
-        if (choice === "Install QuantBit" && vscode.commands) {
-          vscode.commands.executeCommand("quantbit.installToolchain");
-        } else if (choice === "Open Settings" && vscode.commands) {
-          vscode.commands.executeCommand("workbench.action.openSettings", "quantbit.qbqPath");
-        }
-      });
-    }
+    cp.execFile(exe, ["--version"], { encoding: "utf8", timeout: 4000 }, (err) => {
+      if (err && vscode.window && typeof vscode.window.showWarningMessage === "function") {
+        vscode.window.showWarningMessage(
+          "QuantBit (`qbq`) was not found on PATH. Install the official QuantBit v2.0 toolchain now?",
+          "Install QuantBit",
+          "Open Settings"
+        ).then((choice) => {
+          if (choice === "Install QuantBit" && vscode.commands) {
+            vscode.commands.executeCommand("quantbit.installToolchain");
+          } else if (choice === "Open Settings" && vscode.commands) {
+            vscode.commands.executeCommand("workbench.action.openSettings", "quantbit.qbqPath");
+          }
+        });
+      }
+    });
   };
-  setTimeout(checkToolchain, 1500);
+  const checkTimer = setTimeout(checkToolchain, 1500);
+  subs.push({ dispose: () => clearTimeout(checkTimer) });
 
   // 3) Native QuantBit DAP Debugger (Zero External Tools — uses VS Code bundled Node via ELECTRON_RUN_AS_NODE=1)
   if (vscode.debug) {
@@ -118,7 +120,7 @@ function registerNextLevelFeatures({ vscode, subs, qbqPath, resolveQbqPath, open
         const kw = new Set(["fn", "let", "const", "if", "else", "while", "for", "in", "return", "defer", "match", "struct", "enum", "import", "int", "f64", "str", "bool", "true", "false", "clog", "pub", "priv", "break", "continue"]);
         for (let ln = viewport.start.line; ln <= maxLine; ln++) {
           const text = document.lineAt(ln).text;
-          const m = text.match(/^\s*let\s+(?:(?:int|f64|str|bool|u8|i8|u16|i16|u32|i32|u64|i64)\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
+          const m = text.match(/^\s*let\s+(?:(?:secret|mut|pub)\s+)*(?:(?:int|f64|str|bool|u8|i8|u16|i16|u32|i32|u64|i64)\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
           if (m && !kw.has(m[1])) {
             const col = text.indexOf(m[1]);
             const rng = new vscode.Range(ln, col, ln, col + m[1].length);
@@ -130,7 +132,7 @@ function registerNextLevelFeatures({ vscode, subs, qbqPath, resolveQbqPath, open
     }));
   }
 
-  // 5) Build & Memory Inspector (Zero QIR)
+  // 5) Build & Memory Inspector
   function renderAndShowInspector(filePath, tgtId) {
     const f = filePath || toFsPath(null, vscode);
     if (!f || !fs.existsSync(f)) {
@@ -244,7 +246,7 @@ function registerNextLevelFeatures({ vscode, subs, qbqPath, resolveQbqPath, open
             description: `${t.label} · ${t.group}`,
             targetId: t.id
           })),
-          { placeHolder: "Select QuantBit Native Target (10-Target Cross-Compiler)" }
+          { placeHolder: "Select QuantBit Target" }
         );
         if (pick) {
           activeTarget = pick.targetId;

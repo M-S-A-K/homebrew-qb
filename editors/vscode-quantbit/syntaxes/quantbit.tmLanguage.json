@@ -33,6 +33,10 @@
           "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.qb" } },
           "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.qb" } },
           "patterns": [
+            { "include": "#strings" },
+            { "include": "#keywords" },
+            { "include": "#constants" },
+            { "include": "#types" },
             { "include": "#numbers" },
             { "include": "#operators" },
             { "include": "#functions" }
@@ -73,7 +77,7 @@
       "patterns": [
         {
           "name": "storage.type.qb",
-          "match": "\\b(struct|class|object|interface|trait|impl|enum|union|extends|implements|pub|priv|int|f64|str|bool|u8|i8|u16|i16|u32|i32|u64|i64|Result|Option|Self|self|this|super|is)\\b"
+          "match": "\\b(struct|class|object|interface|trait|impl|enum|union|extends|implements|pub|priv|secret|int|f64|str|bool|u8|i8|u16|i16|u32|i32|u64|i64|Result|Option|Self|self|this|super|is)\\b"
         },
         {
           "name": "entity.name.type.qb",
@@ -108,7 +112,7 @@
     },
     "operators": {
       "name": "keyword.operator.qb",
-      "match": "(\\||\\|>|->|=>|::|==|!=|<=|>=|&&|\\|\\||<<|>>|\\+=|-=|\\*=|/=|\\?)"
+      "match": "(\\|>|\\|\\||->|=>|::|==|!=|<=|>=|&&|<<|>>|\\+=|-=|\\*=|/=|\\||\\?)"
     }
   }
 }

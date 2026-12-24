@@ -2,7 +2,7 @@
   "name": "quantbit-lang",
   "displayName": "QuantBit (QB) Language & Debugger",
   "description": "QuantBit (.qb) language support and editor tooling.",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "publisher": "quantbit",
   "license": "MIT",
   "icon": "icon.png",
@@ -159,7 +159,7 @@
       },
       {
         "command": "quantbit.selectTarget",
-        "title": "QuantBit: Select Host Target",
+        "title": "QuantBit: Select Target",
         "icon": "$(zap)"
       },
       {
@@ -175,6 +175,10 @@
       {
         "command": "quantbit.openDocCard",
         "title": "QuantBit: Open Visual Guide"
+      },
+      {
+        "command": "quantbit.copyLlmContext",
+        "title": "QuantBit: Copy File Context"
       },
       {
         "command": "quantbit.installToolchain",

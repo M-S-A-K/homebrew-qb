@@ -1,7 +1,12 @@
 # Changelog
 
+## 2.0.7
+- Fixed target selection in the status bar and Command Palette, and wired target switching and static/memory summaries into the Build Inspector.
+- Hardened debugger expression evaluation with exact 64-bit integer precision, moved debug temp files out of project directories, remapped panic lines back to original source files, and kept crash sessions open for inspection.
+- Fixed top-level breakpoints when `fn main()` precedes top-level statements and added support for debugging files with capability annotations.
+- Made formatting and toolchain detection non-blocking, fixed TextMate operator and f-string highlighting, preserved LSP completion details and quick-fix actions, and improved release smoke checks.
+
 ## 2.0.0
-- Added native cross-OS **QuantBit DAP Debugger** with conditional breakpoints, hit-counts, logpoints, **Time-Travel Step Back**, inline ghost variable values, and automatic crash freeze.
-- Upgraded to `qbq lsp` v2.0.0 with clean `▶ Run` / `🐞 Debug` CodeLenses, native LSP formatting, and multi-tab document caching.
-- Added **QuantBit Build & Memory Inspector** (binary size, latency, Q-STMC memory profile, 10-target switcher).
-- Preserved and upgraded **QuantBit Live Flow Studio**, TextMate grammar (f-string interpolation, pipes, generics), and curated snippets.
+- Added native QuantBit DAP debugger with conditional breakpoints, hit counts, logpoints, step-back navigation, inline values, and crash inspection.
+- Added language server integration with diagnostics, hover, completions, code lenses, formatting, and flow visualization.
+- Added Build Inspector, TextMate grammar, and code snippets.

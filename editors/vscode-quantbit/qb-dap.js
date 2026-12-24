@@ -481,27 +481,54 @@ fn __qbd_step(int line) -> int {
 `;
 }
 
-function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
+function resolveImportForTmp(spec, srcDir) {
+  if (!spec || path.isAbsolute(spec) || !srcDir) return spec;
+  let dir = path.resolve(srcDir);
+  for (let i = 0; i < 6; i++) {
+    const cand = path.join(dir, spec);
+    try {
+      if (fs.existsSync(cand)) return cand.replace(/\\/g, "/");
+    } catch (_) {}
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return spec;
+}
+
+function instrumentQuantBitSource(src, port, initialBps, stopOnEntry, srcDir) {
   const lines = src.replace(/\r\n/g, "\n").split("\n");
   let lastImportIdx = -1;
+  let capRelaxed = false;
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i].trim();
     if (/^import\s+"/.test(t)) lastImportIdx = i;
+    if (/^@cap\s*\(/.test(t)) capRelaxed = true;
   }
 
   const runtimeCode = buildDebugRuntimeSource(port, initialBps, stopOnEntry);
   const outLines = [];
+  const lineMap = [0]; // 1-indexed instrumented line -> 1-indexed original line
+  const pushOut = (lineText, origLineNo) => {
+    const parts = String(lineText).split("\n");
+    for (const part of parts) {
+      outLines.push(part);
+      lineMap.push(origLineNo);
+    }
+  };
+  const rewriteImportLine = (raw) => {
+    if (!srcDir) return raw;
+    return raw.replace(/^(\s*import\s+")([^"]+)(".*)$/, (_m, pre, spec, post) => {
+      return `${pre}${resolveImportForTmp(spec, srcDir)}${post}`;
+    });
+  };
   const blockStack = []; // each: { kind, braceDepth }
   const varTypes = new Map();
   let braceDepth = 0;
   let inMultilineTick = false;
   let runtimeInserted = false;
-  let initEmitted = false;
-  let hasMainFn = false;
-
-  for (let i = 0; i < lines.length; i++) {
-    if (/^(?:pub\s+)?fn\s+main\s*\(/.test(lines[i].trim())) { hasMainFn = true; break; }
-  }
+  let initEmittedTop = false;
+  let initEmittedMain = false;
 
   function isNonExecContainer() {
     for (let i = blockStack.length - 1; i >= 0; i--) {
@@ -523,14 +550,14 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
     const raw = lines[i];
 
     if (lastImportIdx < 0 && !runtimeInserted) {
-      outLines.push(runtimeCode);
+      pushOut(runtimeCode, 1);
       runtimeInserted = true;
     }
 
     // Track backtick raw multiline strings safely
     const tickCount = (raw.match(/`/g) || []).length;
     if (inMultilineTick) {
-      outLines.push(raw);
+      pushOut(raw, lineNo);
       if (tickCount % 2 === 1) inMultilineTick = false;
       continue;
     }
@@ -539,18 +566,24 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
     const indent = (raw.match(/^(\s*)/) || ["", ""])[1];
     const { open, close } = countBracesOutsideStrings(stripComment(raw));
 
-    // Handle import lines verbatim, then inject runtime right after last import
+    // Handle import lines verbatim (rewriting relative paths for os.tmpdir()), then inject runtime
     if (/^import\s+"/.test(clean)) {
-      outLines.push(raw);
+      pushOut(rewriteImportLine(raw), lineNo);
       if (i === lastImportIdx && !runtimeInserted) {
-        outLines.push(runtimeCode);
+        pushOut(runtimeCode, lineNo);
         runtimeInserted = true;
       }
       continue;
     }
 
     if (!clean) {
-      outLines.push(raw);
+      pushOut(raw, lineNo);
+      continue;
+    }
+
+    // Relax @cap(...) strictly in the temporary debug copy so DAP socket hooks compile
+    if (/^@cap\s*\(/.test(clean)) {
+      pushOut(`${indent}# @cap relaxed for DAP instrumentation`, lineNo);
       continue;
     }
 
@@ -566,17 +599,17 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
     if (fnMatch && open > close) {
       const fnName = fnMatch[1];
       const paramStr = fnMatch[2].trim();
-      outLines.push(raw);
+      pushOut(raw, lineNo);
       braceDepth += (open - close);
       blockStack.push({ kind: "fn", name: fnName, braceDepth });
 
       const innerIndent = indent + "    ";
-      if (fnName === "main" && !initEmitted) {
-        outLines.push(`${innerIndent}__qbd_init()`);
-        initEmitted = true;
+      if (fnName === "main" && !initEmittedMain) {
+        pushOut(`${innerIndent}__qbd_init()`, lineNo);
+        initEmittedMain = true;
       }
-      outLines.push(`${innerIndent}__qbd_enter("${fnName}", ${lineNo})`);
-      outLines.push(`${innerIndent}defer __qbd_leave()`);
+      pushOut(`${innerIndent}__qbd_enter("${fnName}", ${lineNo})`, lineNo);
+      pushOut(`${innerIndent}defer __qbd_leave()`, lineNo);
 
       if (paramStr) {
         for (const rawP of paramStr.split(",")) {
@@ -584,7 +617,7 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
           if (pm) {
             const pty = (pm[1] === "f64" || pm[1] === "str" || pm[1] === "bool") ? pm[1] : "int";
             varTypes.set(pm[2], pty);
-            outLines.push(`${innerIndent}${makeVarEmitCall(pm[2], pty)}`);
+            pushOut(`${innerIndent}${makeVarEmitCall(pm[2], pty)}`, lineNo);
           }
         }
       }
@@ -592,7 +625,7 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
     }
 
     if (structMatch) {
-      outLines.push(raw);
+      pushOut(raw, lineNo);
       if (open > close) {
         braceDepth += (open - close);
         blockStack.push({ kind: "struct", braceDepth });
@@ -602,13 +635,13 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
 
     if (matchHdr) {
       if (!isNonExecContainer()) {
-        if (!inFn() && !initEmitted) {
-          outLines.push(`${indent}__qbd_init()`);
-          initEmitted = true;
+        if (!inFn() && !initEmittedTop) {
+          pushOut(`${indent}__qbd_init()`, lineNo);
+          initEmittedTop = true;
         }
-        outLines.push(`${indent}__qbd_step(${lineNo})`);
+        pushOut(`${indent}__qbd_step(${lineNo})`, lineNo);
       }
-      outLines.push(raw);
+      pushOut(raw, lineNo);
       braceDepth += (open - close);
       blockStack.push({ kind: "match", braceDepth });
       continue;
@@ -620,14 +653,14 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
     const isOneLineFn = Boolean(fnMatch && open === close && open > 0);
 
     if (canInstrument && !isOneLineFn) {
-      if (!inFn() && !initEmitted) {
-        outLines.push(`${indent}__qbd_init()`);
-        initEmitted = true;
+      if (!inFn() && !initEmittedTop) {
+        pushOut(`${indent}__qbd_init()`, lineNo);
+        initEmittedTop = true;
       }
-      outLines.push(`${indent}__qbd_step(${lineNo})`);
+      pushOut(`${indent}__qbd_step(${lineNo})`, lineNo);
     }
 
-    outLines.push(raw);
+    pushOut(raw, lineNo);
 
     // Emit variable snapshot right after simple single-line let / assignment statements
     if (canInstrument && !isOneLineFn && open === close && !clean.endsWith("{") && !clean.endsWith("(") && !clean.endsWith(",")) {
@@ -638,18 +671,18 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
       if (letTyped) {
         const ty = (letTyped[1] === "f64" || letTyped[1] === "str" || letTyped[1] === "bool") ? letTyped[1] : "int";
         varTypes.set(letTyped[2], ty);
-        outLines.push(`${indent}${makeVarEmitCall(letTyped[2], ty)}`);
+        pushOut(`${indent}${makeVarEmitCall(letTyped[2], ty)}`, lineNo);
       } else if (letUntyped) {
         const rhs = letUntyped[2];
         // Skip struct literal / array literal / Result / closure assignments from primitive var snapshot unless scalar
         if (!/^[A-Z][A-Za-z0-9_]*\s*[\{\(]/.test(rhs) && !rhs.startsWith("[") && !rhs.startsWith("fn(")) {
           const ty = inferExprType(rhs, varTypes);
           varTypes.set(letUntyped[1], ty);
-          outLines.push(`${indent}${makeVarEmitCall(letUntyped[1], ty)}`);
+          pushOut(`${indent}${makeVarEmitCall(letUntyped[1], ty)}`, lineNo);
         }
       } else if (assignM && varTypes.has(assignM[1])) {
         const ty = varTypes.get(assignM[1]);
-        outLines.push(`${indent}${makeVarEmitCall(assignM[1], ty)}`);
+        pushOut(`${indent}${makeVarEmitCall(assignM[1], ty)}`, lineNo);
       }
     }
 
@@ -662,7 +695,8 @@ function instrumentQuantBitSource(src, port, initialBps, stopOnEntry) {
     }
   }
 
-  return outLines.join("\n") + "\n";
+  const code = outLines.join("\n") + "\n";
+  return { code, lineMap, capRelaxed };
 }
 
 function unescapeField(s) {
@@ -716,9 +750,14 @@ function parseLocals(raw) {
     const name = unescapeField(e.slice(2, eq));
     const valRaw = e.slice(eq + 1);
     if (kind === "i") {
-      const num = Number(valRaw);
-      const hex = Number.isSafeInteger(num) && Math.abs(num) >= 0x10000 ? ` (0x${(num >>> 0).toString(16)})` : "";
-      locals.push({ name, type: "int", value: `${valRaw}${hex}`, jsVal: num });
+      try {
+        const big = BigInt(valRaw);
+        const abs = big < 0n ? -big : big;
+        const hex = abs >= 0x10000n ? ` (0x${BigInt.asUintN(64, big).toString(16)})` : "";
+        locals.push({ name, type: "int", value: `${big.toString()}${hex}`, jsVal: big });
+      } catch (_) {
+        locals.push({ name, type: "int", value: valRaw, jsVal: 0n });
+      }
     } else if (kind === "b") {
       const bv = valRaw !== "0";
       locals.push({ name, type: "bool", value: bv ? "true" : "false", jsVal: bv });
@@ -733,14 +772,193 @@ function parseLocals(raw) {
   return locals;
 }
 
+function tokenizeSafeExpr(src) {
+  const toks = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === " " || c === "\t" || c === "\r" || c === "\n") { i++; continue; }
+    if (c === '"') {
+      let j = i + 1, s = "";
+      while (j < src.length && src[j] !== '"') {
+        if (src[j] === "\\" && j + 1 < src.length) {
+          const esc = src[j + 1];
+          s += esc === "n" ? "\n" : esc === "r" ? "\r" : esc === "t" ? "\t" : esc;
+          j += 2;
+        } else { s += src[j++]; }
+      }
+      if (j >= src.length) throw new Error("unterminated string literal");
+      toks.push({ t: "str", v: s });
+      i = j + 1;
+      continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (["==", "!=", "<=", ">=", "&&", "||", "<<", ">>"].includes(two)) {
+      toks.push({ t: "op", v: two });
+      i += 2;
+      continue;
+    }
+    if ("+-*/%&|^~!<>=()".includes(c)) {
+      toks.push({ t: c === "(" || c === ")" ? c : "op", v: c });
+      i++;
+      continue;
+    }
+    if (c >= "0" && c <= "9") {
+      let j = i;
+      if (c === "0" && (src[i + 1] === "x" || src[i + 1] === "X")) {
+        j += 2;
+        while (j < src.length && /[0-9a-fA-F_]/.test(src[j])) j++;
+        toks.push({ t: "int", v: BigInt(src.slice(i, j).replace(/_/g, "")) });
+      } else if (c === "0" && (src[i + 1] === "b" || src[i + 1] === "B")) {
+        j += 2;
+        while (j < src.length && /[01_]/.test(src[j])) j++;
+        toks.push({ t: "int", v: BigInt(src.slice(i, j).replace(/_/g, "")) });
+      } else {
+        while (j < src.length && /[0-9_]/.test(src[j])) j++;
+        if (src[j] === "." && /[0-9]/.test(src[j + 1] || "")) {
+          j++;
+          while (j < src.length && /[0-9_]/.test(src[j])) j++;
+          toks.push({ t: "flt", v: Number(src.slice(i, j).replace(/_/g, "")) });
+        } else {
+          toks.push({ t: "int", v: BigInt(src.slice(i, j).replace(/_/g, "")) });
+        }
+      }
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i;
+      while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const id = src.slice(i, j);
+      if (id === "true") toks.push({ t: "bool", v: true });
+      else if (id === "false") toks.push({ t: "bool", v: false });
+      else if (id === "null") toks.push({ t: "null", v: null });
+      else toks.push({ t: "id", v: id });
+      i = j;
+      continue;
+    }
+    throw new Error(`unexpected character '${c}' in expression`);
+  }
+  return toks;
+}
+
 function evalExprWithLocals(expr, locals) {
-  const scope = {};
+  const scope = Object.create(null);
   for (const v of locals) scope[v.name] = v.jsVal;
-  const keys = Object.keys(scope);
-  const vals = keys.map((k) => scope[k]);
+  let toks, pos = 0;
+  const peek = () => toks[pos];
+  const next = () => toks[pos++];
+  const isFloat = (a, b) => typeof a === "number" || typeof b === "number";
+  const toNum = (a) => (typeof a === "bigint" ? Number(a) : typeof a === "boolean" ? (a ? 1 : 0) : Number(a));
+  const toBig = (a) => (typeof a === "bigint" ? a : typeof a === "boolean" ? (a ? 1n : 0n) : BigInt(Math.trunc(Number(a))));
+  const truthy = (a) => (typeof a === "bigint" ? a !== 0n : Boolean(a));
+
+  const parsePrimary = () => {
+    const tk = peek();
+    if (!tk) throw new Error("unexpected end of expression");
+    if (tk.t === "int" || tk.t === "flt" || tk.t === "str" || tk.t === "bool" || tk.t === "null") { next(); return tk.v; }
+    if (tk.t === "id") {
+      next();
+      if (Object.prototype.hasOwnProperty.call(scope, tk.v)) return scope[tk.v];
+      throw new Error(`unknown variable '${tk.v}'`);
+    }
+    if (tk.t === "(") {
+      next();
+      const val = parseOr();
+      if (!peek() || peek().t !== ")") throw new Error("missing closing ')'");
+      next();
+      return val;
+    }
+    throw new Error(`unexpected token '${tk.v}'`);
+  };
+  const parseUnary = () => {
+    const tk = peek();
+    if (tk && tk.t === "op" && ["-", "+", "!", "~"].includes(tk.v)) {
+      next();
+      const v = parseUnary();
+      if (tk.v === "-") return typeof v === "bigint" ? -v : -Number(v);
+      if (tk.v === "+") return typeof v === "bigint" ? v : +Number(v);
+      if (tk.v === "!") return !truthy(v);
+      return ~toBig(v);
+    }
+    return parsePrimary();
+  };
+  const parseMul = () => {
+    let l = parseUnary();
+    while (peek() && peek().t === "op" && ["*", "/", "%"].includes(peek().v)) {
+      const op = next().v;
+      const r = parseUnary();
+      if (isFloat(l, r)) {
+        const a = toNum(l), b = toNum(r);
+        if ((op === "/" || op === "%") && b === 0) throw new Error("division by zero");
+        l = op === "*" ? a * b : op === "/" ? a / b : a % b;
+      } else {
+        const a = toBig(l), b = toBig(r);
+        if ((op === "/" || op === "%") && b === 0n) throw new Error("division by zero");
+        l = op === "*" ? a * b : op === "/" ? a / b : a % b;
+      }
+    }
+    return l;
+  };
+  const parseAdd = () => {
+    let l = parseMul();
+    while (peek() && peek().t === "op" && ["+", "-"].includes(peek().v)) {
+      const op = next().v;
+      const r = parseMul();
+      if (op === "+" && (typeof l === "string" || typeof r === "string")) {
+        throw new Error("cannot add strings with '+'");
+      } else if (isFloat(l, r)) {
+        l = op === "+" ? toNum(l) + toNum(r) : toNum(l) - toNum(r);
+      } else {
+        l = op === "+" ? toBig(l) + toBig(r) : toBig(l) - toBig(r);
+      }
+    }
+    return l;
+  };
+  const parseShift = () => {
+    let l = parseAdd();
+    while (peek() && peek().t === "op" && ["<<", ">>"].includes(peek().v)) {
+      const op = next().v;
+      const r = toBig(parseAdd());
+      l = op === "<<" ? BigInt.asIntN(64, toBig(l) << r) : BigInt.asIntN(64, toBig(l) >> r);
+    }
+    return l;
+  };
+  const parseCmp = () => {
+    let l = parseShift();
+    while (peek() && peek().t === "op" && ["<", "<=", ">", ">="].includes(peek().v)) {
+      const op = next().v;
+      const r = parseShift();
+      const a = isFloat(l, r) ? toNum(l) : toBig(l);
+      const b = isFloat(l, r) ? toNum(r) : toBig(r);
+      l = op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : a >= b;
+    }
+    return l;
+  };
+  const parseEq = () => {
+    let l = parseCmp();
+    while (peek() && peek().t === "op" && ["==", "!="].includes(peek().v)) {
+      const op = next().v;
+      const r = parseCmp();
+      const eq = (typeof l === "string" || typeof r === "string" || typeof l === "boolean" || typeof r === "boolean" || l === null || r === null)
+        ? l === r
+        : (isFloat(l, r) ? toNum(l) === toNum(r) : toBig(l) === toBig(r));
+      l = op === "==" ? eq : !eq;
+    }
+    return l;
+  };
+  const parseBitAnd = () => { let l = parseEq(); while (peek() && peek().t === "op" && peek().v === "&") { next(); l = toBig(l) & toBig(parseEq()); } return l; };
+  const parseBitXor = () => { let l = parseBitAnd(); while (peek() && peek().t === "op" && peek().v === "^") { next(); l = toBig(l) ^ toBig(parseBitAnd()); } return l; };
+  const parseBitOr = () => { let l = parseBitXor(); while (peek() && peek().t === "op" && peek().v === "|") { next(); l = toBig(l) | toBig(parseBitXor()); } return l; };
+  const parseAnd = () => { let l = parseBitOr(); while (peek() && peek().t === "op" && peek().v === "&&") { next(); const r = parseBitOr(); l = truthy(l) && truthy(r); } return l; };
+  const parseOr = () => { let l = parseAnd(); while (peek() && peek().t === "op" && peek().v === "||") { next(); const r = parseAnd(); l = truthy(l) || truthy(r); } return l; };
+
   try {
-    const fn = new Function(...keys, `"use strict"; return (${expr});`);
-    return { ok: true, value: fn(...vals) };
+    toks = tokenizeSafeExpr(String(expr || ""));
+    if (toks.length === 0) return { ok: false, error: "empty expression" };
+    const value = parseOr();
+    if (pos < toks.length) return { ok: false, error: `unexpected token '${toks[pos].v}'` };
+    return { ok: true, value };
   } catch (err) {
     return { ok: false, error: err && err.message ? err.message : String(err) };
   }
@@ -784,6 +1002,8 @@ class QuantBitDebugSession {
     this.child = null;
     this.tmpSrc = "";
     this.tmpBin = "";
+    this.lineMap = [0];
+    this.childExitedOnException = false;
     this.binSize = 0;
     this.compileMs = 0;
 
@@ -794,6 +1014,22 @@ class QuantBitDebugSession {
     this.configDone = false;
     this.lastStderr = "";
     this.terminated = false;
+
+    this._onExitBound = () => this._cleanup();
+    process.once("exit", this._onExitBound);
+    process.once("SIGTERM", () => { this._cleanup(); process.exit(0); });
+    process.once("SIGINT", () => { this._cleanup(); process.exit(0); });
+  }
+
+  _remapDiagnostic(text) {
+    if (!this.tmpSrc || !text) return text;
+    const escapedTmp = this.tmpSrc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`${escapedTmp}:(\\d+)(:\\d+)?`, "g");
+    return String(text).replace(re, (_m, lnStr, col) => {
+      const iln = parseInt(lnStr, 10);
+      const oln = (this.lineMap && iln > 0 && iln < this.lineMap.length) ? this.lineMap[iln] : iln;
+      return `${this.program}:${oln}${col || ""}`;
+    });
   }
 
   start() {
@@ -998,6 +1234,15 @@ class QuantBitDebugSession {
 
       case "continue":
         this._respond(req, { allThreadsContinued: true });
+        if (this.childExitedOnException) {
+          this._cleanup();
+          if (!this.terminated) {
+            this.terminated = true;
+            this._event("exited", { exitCode: 1 });
+            this._event("terminated");
+          }
+          break;
+        }
         this.cursor = -1;
         this.isStopped = false;
         this._sendCmd("C");
@@ -1125,11 +1370,16 @@ class QuantBitDebugSession {
     this.server.listen(0, "127.0.0.1", () => {
       this.port = this.server.address().port;
       const src = fs.readFileSync(this.program, "utf8");
-      const inst = instrumentQuantBitSource(src, this.port, this.breakpoints.keys(), this.stopOnEntry);
-
       const dir = path.dirname(this.program);
+      const instRes = instrumentQuantBitSource(src, this.port, this.breakpoints.keys(), this.stopOnEntry, dir);
+      const inst = instRes.code;
+      this.lineMap = instRes.lineMap;
+      if (instRes.capRelaxed) {
+        this._console("[qb-debug] note: @cap(...) contracts relaxed inside temporary debug copy for socket instrumentation.\n");
+      }
+
       const nonce = `${process.pid}_${Date.now()}`;
-      this.tmpSrc = path.join(dir, `.qb_dbg_${nonce}.qb`);
+      this.tmpSrc = path.join(os.tmpdir(), `qb_dbg_${nonce}.qb`);
       this.tmpBin = path.join(os.tmpdir(), `qb_dbg_${nonce}${process.platform === "win32" ? ".exe" : ""}`);
       fs.writeFileSync(this.tmpSrc, inst, "utf8");
 
@@ -1141,7 +1391,7 @@ class QuantBitDebugSession {
       this.compileMs = Date.now() - t0;
 
       if (comp.status !== 0) {
-        const msg = (comp.stderr || comp.stdout || "qbq --debug failed").trim();
+        const msg = this._remapDiagnostic((comp.stderr || comp.stdout || "qbq --debug failed").trim());
         this._console(`[qb-debug] Compile failed (${this.compileMs}ms):\n${msg}\n`, "stderr");
         this._cleanup();
         this._event("terminated");
@@ -1162,18 +1412,18 @@ class QuantBitDebugSession {
 
       this.child.stdout.on("data", (d) => this._console(d.toString("utf8"), "stdout"));
       this.child.stderr.on("data", (d) => {
-        const s = d.toString("utf8");
+        const s = this._remapDiagnostic(d.toString("utf8"));
         this.lastStderr += s;
         this._console(s, "stderr");
       });
 
       this.child.on("exit", (code, sig) => {
-        if (code !== 0 && this.lastStderr && /(panic:|assertion failed|runtime error:)/.test(this.lastStderr)) {
-          const lineMatch = /at\s+[^:\s]+:(\d+):/.exec(this.lastStderr);
-          const crashMsg = this.lastStderr.split("\n")[0].trim();
+        if (code !== 0 && this.lastStderr && /(panic:|assertion failed|runtime error:|\[QB-SAN\])/.test(this.lastStderr)) {
+          const lineMatch = /:(\d+):/.exec(this.lastStderr);
+          const crashMsg = this._remapDiagnostic(this.lastStderr.split("\n")[0].trim());
           const lastSnap = this.history.length > 0 ? this.history[this.history.length - 1] : null;
           this.history.push({
-            line: lastSnap ? lastSnap.line : (lineMatch ? parseInt(lineMatch[1], 10) : 1),
+            line: lineMatch ? parseInt(lineMatch[1], 10) : (lastSnap ? lastSnap.line : 1),
             fn: lastSnap ? lastSnap.fn : "<crash>",
             depth: lastSnap ? lastSnap.depth : 0,
             steps: lastSnap ? lastSnap.steps : 0,
@@ -1182,6 +1432,7 @@ class QuantBitDebugSession {
             locals: lastSnap ? lastSnap.locals : []
           });
           this.cursor = -1;
+          this.childExitedOnException = true;
           this._event("stopped", {
             reason: "exception",
             description: "QuantBit Runtime Trap",
@@ -1189,14 +1440,6 @@ class QuantBitDebugSession {
             threadId: 1,
             allThreadsStopped: true
           });
-          setTimeout(() => {
-            this._cleanup();
-            if (!this.terminated) {
-              this.terminated = true;
-              this._event("exited", { exitCode: code == null ? 1 : code });
-              this._event("terminated");
-            }
-          }, 50);
           return;
         }
         this._cleanup();

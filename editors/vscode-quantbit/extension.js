@@ -39,7 +39,9 @@ function resolveQbqPath(rawPath, vscodeApi) {
   const home = process.env.HOME || process.env.USERPROFILE || "";
   if (home) {
     cands.push(path.join(home, ".local", "bin", "qbq"));
+    cands.push(path.join(home, ".local", "bin", "qbq.exe"));
     cands.push(path.join(home, ".quantbit", "bin", "qbq"));
+    cands.push(path.join(home, ".quantbit", "bin", "qbq.exe"));
   }
   cands.push("/usr/local/bin/qbq", "/opt/homebrew/bin/qbq");
   for (const c of cands) {
@@ -468,7 +470,8 @@ function renderFlowHtml(svg, initialFn) {
     function bindSvg(){
       svg = vp.querySelector('svg'); nodes = svg ? [...svg.querySelectorAll('.qb-node')] : []; edges = svg ? [...svg.querySelectorAll('.qb-edge')] : [];
       byId = new Map(nodes.map(n => [n.dataset.id, n]));
-      crumb.innerHTML = curFn ? '<button class="btn" id="backBtn">&larr; Overview</button> / '+curFn+'()' : 'File Overview';
+      function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+      crumb.innerHTML = curFn ? '<button class="btn" id="backBtn">&larr; Overview</button> / '+escH(curFn)+'()' : 'File Overview';
       const bb = document.getElementById('backBtn'); if(bb) bb.onclick = () => { if(vscodeApi) vscodeApi.postMessage({ type: 'showFileFlow' }); };
       nodes.forEach(n => {
         n.onclick = () => selectNode(n.dataset.id);
@@ -521,26 +524,27 @@ function renderFlowHtml(svg, initialFn) {
 }
 
 function formatDocumentWithQbq(vscode, qbqPath, doc) {
-  const exe = resolveQbqPath(qbqPath);
-  const text = doc.getText();
-  let targetFile = doc.fileName;
-  let tempFile = null;
-  if (doc.isDirty || doc.isUntitled || !targetFile) {
-    tempFile = path.join(os.tmpdir(), `qb_vscode_fmt_${process.pid}_${Date.now()}.qb`);
-    fs.writeFileSync(tempFile, text, "utf8");
-    targetFile = tempFile;
-  }
-  try {
-    const res = cp.spawnSync(exe, ["fmt", targetFile], { encoding: "utf8" });
-    if (res.status !== 0 || !res.stdout || res.stdout === text) return [];
-    const endPos = doc.positionAt ? doc.positionAt(text.length) : new vscode.Position(text.split("\n").length, 0);
-    const startPos = doc.positionAt ? doc.positionAt(0) : new vscode.Position(0, 0);
-    return [vscode.TextEdit.replace(new vscode.Range(startPos, endPos), res.stdout)];
-  } finally {
-    if (tempFile) {
-      try { fs.unlinkSync(tempFile); } catch (_) {}
+  return new Promise((resolve) => {
+    const exe = resolveQbqPath(qbqPath);
+    const text = doc.getText();
+    let targetFile = doc.fileName;
+    let tempFile = null;
+    if (doc.isDirty || doc.isUntitled || !targetFile) {
+      tempFile = path.join(os.tmpdir(), `qb_vscode_fmt_${process.pid}_${Date.now()}.qb`);
+      try { fs.writeFileSync(tempFile, text, "utf8"); } catch (_) { resolve([]); return; }
+      targetFile = tempFile;
     }
-  }
+    const cleanup = () => {
+      if (tempFile) { try { fs.unlinkSync(tempFile); } catch (_) {} }
+    };
+    cp.execFile(exe, ["fmt", targetFile], { encoding: "utf8", timeout: 8000 }, (err, stdout) => {
+      cleanup();
+      if (err || !stdout || stdout === text) { resolve([]); return; }
+      const endPos = doc.positionAt ? doc.positionAt(text.length) : new vscode.Position(text.split("\n").length, 0);
+      const startPos = doc.positionAt ? doc.positionAt(0) : new vscode.Position(0, 0);
+      resolve([vscode.TextEdit.replace(new vscode.Range(startPos, endPos), stdout)]);
+    });
+  });
 }
 
 let activeClient = null;
@@ -660,7 +664,16 @@ async function activate(context, vscodeOverride) {
           if (!client.started) return [];
           const res = await client.completion(doc.uri.toString(), pos.line, pos.character);
           const items = Array.isArray(res) ? res : (res && Array.isArray(res.items) ? res.items : []);
-          return items.map((it) => new vscode.CompletionItem(it.label, mapCompletionKind(vscode, it.kind)));
+          return items.map((it) => {
+            const ci = new vscode.CompletionItem(it.label, mapCompletionKind(vscode, it.kind));
+            if (it.detail) ci.detail = it.detail;
+            if (it.documentation) {
+              const docVal = typeof it.documentation === "string" ? it.documentation : it.documentation.value;
+              if (docVal) ci.documentation = vscode.MarkdownString ? new vscode.MarkdownString(docVal) : docVal;
+            }
+            if (it.insertText) ci.insertText = it.insertText;
+            return ci;
+          });
         }
       },
       ".", ":", "@"
@@ -893,7 +906,22 @@ async function activate(context, vscodeOverride) {
       async provideCodeActions(doc, range, ctx) {
         if (!client.started) return [];
         const diags = (ctx && Array.isArray(ctx.diagnostics)) ? ctx.diagnostics.map((d) => ({ message: d.message })) : [];
-        return await client.codeAction(doc.uri.toString(), range, diags) || [];
+        const raw = await client.codeAction(doc.uri.toString(), range, diags);
+        if (!Array.isArray(raw)) return [];
+        if (!vscode.CodeAction) return raw;
+        return raw.map((a) => {
+          const ca = new vscode.CodeAction(a.title || "Quick Fix");
+          if (a.edit && a.edit.changes && vscode.WorkspaceEdit) {
+            const we = new vscode.WorkspaceEdit();
+            for (const [u, edits] of Object.entries(a.edit.changes)) {
+              const parsed = vscode.Uri.parse(u);
+              for (const ed of edits) we.replace(parsed, toVscodeRange(vscode, ed.range), ed.newText);
+            }
+            ca.edit = we;
+          }
+          if (a.command) ca.command = a.command;
+          return ca;
+        });
       }
     }));
   }

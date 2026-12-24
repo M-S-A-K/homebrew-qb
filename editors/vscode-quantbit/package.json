@@ -1,8 +1,8 @@
 {
   "name": "quantbit-lang",
   "displayName": "QuantBit (QB) Language & Debugger",
-  "description": "Official QuantBit (.qb) IDE Suite — Native Time-Travel Debugger (DAP), Zero-Dependency LSP v2.0.0, Format-on-Save, Build & Memory Inspector, Live Flow Studio, and 10-Target Cross-Compilation.",
-  "version": "2.0.0",
+  "description": "QuantBit (.qb) language support, native debugger, formatting, and build inspector.",
+  "version": "2.0.1",
   "publisher": "quantbit",
   "license": "MIT",
   "icon": "icon.png",
@@ -48,8 +48,13 @@
     "languages": [
       {
         "id": "quantbit",
-        "aliases": ["QuantBit", "qb"],
-        "extensions": [".qb"],
+        "aliases": [
+          "QuantBit",
+          "qb"
+        ],
+        "extensions": [
+          ".qb"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
@@ -75,10 +80,14 @@
       {
         "type": "quantbit",
         "label": "QuantBit Native Debugger",
-        "languages": ["quantbit"],
+        "languages": [
+          "quantbit"
+        ],
         "configurationAttributes": {
           "launch": {
-            "required": ["program"],
+            "required": [
+              "program"
+            ],
             "properties": {
               "program": {
                 "type": "string",
@@ -87,7 +96,9 @@
               },
               "args": {
                 "type": "array",
-                "items": { "type": "string" },
+                "items": {
+                  "type": "string"
+                },
                 "description": "Command-line arguments passed to the QuantBit executable.",
                 "default": []
               },
@@ -148,7 +159,7 @@
       },
       {
         "command": "quantbit.selectTarget",
-        "title": "QuantBit: Switch Compilation Target (10 Targets)",
+        "title": "QuantBit: Select Host Target",
         "icon": "$(zap)"
       },
       {
@@ -216,7 +227,11 @@
         },
         "quantbit.flowDockPosition": {
           "type": "string",
-          "enum": ["below", "panel", "beside"],
+          "enum": [
+            "below",
+            "panel",
+            "beside"
+          ],
           "default": "panel",
           "description": "Dock QuantBit Live Flow Studio in the bottom panel, split below editor, or beside."
         }

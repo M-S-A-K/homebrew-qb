@@ -1,8 +1,8 @@
 {
   "name": "quantbit-lang",
   "displayName": "QuantBit (QB) Language & Debugger",
-  "description": "QuantBit (.qb) language support, native debugger, formatting, and build inspector.",
-  "version": "2.0.1",
+  "description": "QuantBit (.qb) language support, debugger, formatter, and build inspector.",
+  "version": "2.0.2",
   "publisher": "quantbit",
   "license": "MIT",
   "icon": "icon.png",

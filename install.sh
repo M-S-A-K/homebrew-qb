@@ -119,7 +119,16 @@ else
     if [[ -n "$VERSION" ]]; then
       RELEASE_URL="https://github.com/${DIST_REPO}/releases/download/v${VERSION#v}"
     else
-      RELEASE_URL="https://github.com/${DIST_REPO}/releases/latest/download"
+      RAW_VER=""
+      if MAN_TMP="$WORK/manifest.json" && download_file "https://raw.githubusercontent.com/${DIST_REPO}/main/manifest.json" "$MAN_TMP" 2>/dev/null; then
+        RAW_VER="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MAN_TMP" | head -n 1)"
+      fi
+      if [[ -n "$RAW_VER" ]]; then
+        VERSION="$RAW_VER"
+        RELEASE_URL="https://github.com/${DIST_REPO}/releases/download/v${VERSION#v}"
+      else
+        RELEASE_URL="https://github.com/${DIST_REPO}/releases/latest/download"
+      fi
     fi
   fi
   BASE_URL="${RELEASE_URL%/}"

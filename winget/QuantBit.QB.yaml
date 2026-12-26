@@ -1,5 +1,5 @@
 PackageIdentifier: QuantBit.QB
-PackageVersion: 2.0.0
+PackageVersion: 2.1.0
 PackageLocale: en-US
 Publisher: QuantBit
 PackageName: QuantBit Toolchain
@@ -18,7 +18,7 @@ Installers:
         PortableCommandAlias: qb
       - RelativeFilePath: bin\rv64_sim.exe
         PortableCommandAlias: rv64_sim
-    InstallerUrl: https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-win-x64.zip
-    InstallerSha256: 576557C5108F8AE84918B4EC55C8EB778ACBA84F1D9B8B187C574FDAB1B982B7
+    InstallerUrl: https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.1.0/quantbit-2.1.0-win-x64.zip
+    InstallerSha256: 5AB9F78FC979F7A0D733D48407E7555C61665772A5B3211F0533B62F5DC12A29
 ManifestType: singleton
 ManifestVersion: 1.6.0

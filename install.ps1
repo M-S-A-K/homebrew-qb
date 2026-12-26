@@ -18,7 +18,23 @@ try {
   if ($FromDist -ne "") {
     Copy-Item (Join-Path $FromDist "SHA256SUMS.txt") $sumsPath -Force
   } else {
-    $base = if ($Version -ne "") { "https://github.com/$Repo/releases/download/v$($Version.TrimStart('v'))" } else { "https://github.com/$Repo/releases/latest/download" }
+    if ($Version -ne "") {
+      $base = "https://github.com/$Repo/releases/download/v$($Version.TrimStart('v'))"
+    } else {
+      $resolved = ""
+      try {
+        $man = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/$Repo/main/manifest.json" -UseBasicParsing -ErrorAction Stop
+        if ($man.version) { $resolved = [string]$man.version }
+      } catch {
+        $resolved = ""
+      }
+      if ($resolved -ne "") {
+        $Version = $resolved
+        $base = "https://github.com/$Repo/releases/download/v$($Version.TrimStart('v'))"
+      } else {
+        $base = "https://github.com/$Repo/releases/latest/download"
+      }
+    }
     Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile $sumsPath -UseBasicParsing
   }
 

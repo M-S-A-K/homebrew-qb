@@ -1,12 +1,12 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "QuantBit (QB) Zero-Dependency Native Systems Toolchain",
   "homepage": "https://github.com/M-S-A-K/homebrew-qb",
   "license": "Proprietary",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.0.0/quantbit-2.0.0-win-x64.zip",
-      "hash": "576557c5108f8ae84918b4ec55c8eb778acba84f1d9b8b187c574fdab1b982b7"
+      "url": "https://github.com/M-S-A-K/homebrew-qb/releases/download/v2.1.0/quantbit-2.1.0-win-x64.zip",
+      "hash": "5ab9f78fc979f7a0d733d48407e7555c61665772a5b3211f0533b62f5dc12a29"
     }
   },
   "bin": [
